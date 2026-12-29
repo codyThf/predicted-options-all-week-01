@@ -348,5 +348,71 @@ class TestStrategySizingAndRisk(unittest.TestCase):
             client.place_order({"asset_class": "crypto", "symbol": "BTC-USD", "side": "buy", "qty": "0.01"})
 
 
+class TestMultiVariantFleet(unittest.TestCase):
+    def test_profit_bank_and_trailing_equity_lock(self) -> None:
+        from multi_runner import FleetConfig, evaluate_profit_bank_trigger
+
+        cfg = FleetConfig()
+        now = datetime(2026, 12, 29, 16, 0, tzinfo=timezone.utc)
+
+        # Below +2.5%: not armed, not banked
+        bank, armed, _ = evaluate_profit_bank_trigger(101500.0, 100000.0, 101800.0, False, 6, 2, 2.0, now, cfg)
+        self.assertFalse(bank)
+        self.assertFalse(armed)
+
+        # At +3.0%: trailing lock arms, still riding
+        bank2, armed2, _ = evaluate_profit_bank_trigger(103000.0, 100000.0, 103000.0, False, 8, 2, 2.0, now, cfg)
+        self.assertFalse(bank2)
+        self.assertTrue(armed2)
+
+        # Pulls back from +4.0% peak to +2.4% (below 65% retain = +2.6%): banks into cash!
+        bank3, armed3, reason3 = evaluate_profit_bank_trigger(102400.0, 100000.0, 104000.0, True, 10, 2, 2.0, now, cfg)
+        self.assertTrue(bank3)
+        self.assertTrue(armed3)
+        self.assertIn("trailing_equity_lock", reason3)
+
+        # Hard profit bank at +6.8%
+        bank4, _, reason4 = evaluate_profit_bank_trigger(106800.0, 100000.0, 106800.0, True, 4, 0, 1.0, now, cfg)
+        self.assertTrue(bank4)
+        self.assertIn("hard_profit_bank", reason4)
+
+    def test_real_leg_pnl_uses_avg_cost_not_model_estimate(self) -> None:
+        from multi_runner import compute_real_leg_pnl_pct, normalize_position
+
+        raw = {
+            "symbol": "SPY270108C00740000",
+            "asset_class": "option",
+            "qty": "2",
+            "avg_cost": "8.50",
+            "cost_basis": "1700.00",
+            "mark_price": "5.10",
+            "market_value": "1020.00",
+            "unrealized_pnl": "-680.00",
+            "opened_at": "2026-12-29T14:35:00Z",
+        }
+        pos = normalize_position(raw, {})
+        self.assertIsNotNone(pos)
+        assert pos is not None
+        self.assertAlmostEqual(pos.avg_cost or 0.0, 8.50, places=4)
+        pnl = compute_real_leg_pnl_pct(pos, {})
+        self.assertIsNotNone(pnl)
+        assert pnl is not None
+        self.assertAlmostEqual(pnl, -0.40, places=4)
+
+    def test_select_deribit_directional_contract_prefers_tight_post_race_expiry(self) -> None:
+        from multi_runner import FleetConfig, select_deribit_directional_contract
+
+        cfg = FleetConfig()
+        inst_jan8 = OptionInstrument("BTC_USDC-8JAN27-49000-C", "BTC-USD", "DERIBIT", "call", 49000.0, date(2027, 1, 8), 1.0, 0.01, 0.01, 5.0, True, False, "active")
+        inst_wide = OptionInstrument("BTC_USDC-8JAN27-48500-C", "BTC-USD", "DERIBIT", "call", 48500.0, date(2027, 1, 8), 1.0, 0.01, 0.01, 5.0, True, False, "active")
+        q_ok = OptionQuote(inst_jan8, 48500.0, 1450.0, 1480.0, 1465.0, 0.55, 0.46, -60.0, 30.0 / 1465.0, 6.0, 2.0, 9.8, "deribit")
+        q_wide = OptionQuote(inst_wide, 48500.0, 1600.0, 1750.0, 1675.0, 0.55, 0.49, -60.0, 150.0 / 1675.0, 10.0, 2.0, 9.8, "deribit")
+
+        picked = select_deribit_directional_contract([q_wide, q_ok], "call", {}, cfg, now_ts=1798550000.0)
+        self.assertIsNotNone(picked)
+        assert picked is not None
+        self.assertEqual(picked.instrument.symbol, "BTC_USDC-8JAN27-49000-C")
+
+
 if __name__ == "__main__":
     unittest.main()
