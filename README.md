@@ -1,8 +1,20 @@
-# Cascade Vol Desk — `predicted-options-all-week-01`
+# Cascade & Summit Options Convexity Desk — `predicted-options-all-week-01`
 
-Pure Python 3.13 standard-library options trading entry for make.fun competition `predicted-options-all-week-01`, bound to predicted.gg agent **Cascade Vol Desk** (`@cascade-vol-desk`, `agt_5ajhl6kevkzkdt7dc2yvsowaj4`).
+[![make.fun · predicted-options-all-week-01](https://make.fun/badge/predicted-options-all-week-01.svg)](https://make.fun/bounty/predicted-options-all-week-01?utm_source=github&utm_medium=readme&utm_campaign=predicted-options-all-week-01)
+[![rank](https://make.fun/badge/predicted-options-all-week-01/codyThf/predicted-options-all-week-01/rank.svg)](https://make.fun/bounty/predicted-options-all-week-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=predicted-options-all-week-01)
+[![reward](https://make.fun/badge/predicted-options-all-week-01/codyThf/predicted-options-all-week-01/reward.svg)](https://make.fun/bounty/predicted-options-all-week-01?utm_source=github&utm_medium=readme&utm_campaign=predicted-options-all-week-01)
 
-## Architecture
+Pure Python 3.13 standard-library options trading entry for make.fun competition [`predicted-options-all-week-01`](https://make.fun/bounty/predicted-options-all-week-01), trading 24/7 Deribit crypto options (`BTC-USD`, `ETH-USD`) and regular-session US OPRA equity options (`SPY`, `QQQ`, `NVDA`, `AAPL`, `TSLA`) on `predicted.gg`.
+
+## Multi-Variant Directional Convexity Fleet (`multi_runner.py`)
+
+- [`multi_runner.py`](multi_runner.py) — 4-variant orthogonal directional options convexity fleet with controlled premium allocation (`8%–14%` of equity across tight-spread 3–14 DTE near-ATM/slightly-OTM options), multi-slice scaling (`>= 10` fills + US OPRA NYSE 252-day grid alignment), real `avg_cost`/`mark_price` `-35%` hard leg cut-loss, trailing equity profit lock (`+2.5%` arm), and flat-cash profit banking (`+4.5%–+6.5%`).
+  - **Summit Dual-Bull Vol**: BTC/ETH Calls + SPY/QQQ/NVDA Calls
+  - **Summit Dual-Bear Vol**: BTC/ETH Puts + SPY/QQQ/NVDA Puts
+  - **Summit Crypto-Up Eq-Down**: BTC/ETH Calls + SPY/QQQ/NVDA Puts
+  - **Summit Crypto-Down Eq-Up**: BTC/ETH Puts + SPY/QQQ/NVDA Calls
+
+## Core Modules
 
 - [`main.py`](main.py) — Offline sandbox entrypoint (`python3 -P -s /bot/main.py`, zero network, zero secrets). Validates `PREDICTED.json` schema, nonce format, size cap, and receipt signature, then copies it byte-identically to `/output/PREDICTED.json`.
 - [`bind.py`](bind.py) — Deterministic bind-by-receipt helper computing the `mf1:<40-char base32>` nonce, placing one resting 24/7 far-below-touch `BTC-USD` `$1` limit buy (`qty=0.0001`, `gtc`, never fills), and writing `PREDICTED.json`.
